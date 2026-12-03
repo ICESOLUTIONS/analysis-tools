@@ -1,0 +1,14 @@
+# Build output
+/trend-analyser.jar
+/build/
+/build-test/
+/target/
+
+# Reports. A report of real trend files names the application's classes and endpoints.
+/*.html
+trend-report.html
+
+# Trend files. Real ones hold user names and query strings; only the recorded test heaps belong here.
+*.trend
+*.trend.*
+!/test/com/icesolutions/tools/trendanalyser/heap/*.trend
