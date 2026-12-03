@@ -1,0 +1,15 @@
+# Build output
+/lean-connection-trend-analyser.jar
+/build/
+/build-test/
+/target/
+
+# Reports. A report of real trend files names the customers: the site ids are customer names.
+# example-report.html is made from SampleData's made-up sites, so it stays in.
+/*.html
+!/example-report.html
+lean-connection-trend-report.html
+
+# Trend files. Real ones name the customers; the tests write their own with SampleData.
+*.trend
+*.trend.*
