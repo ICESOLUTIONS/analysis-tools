@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Health Report</title>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f0f2f5; --border: #e1e4e8;
+  --text: #1c2128; --muted: #636c76; --accent: #2f6fde; --accent-soft: #e5eefc;
+  --good: #1f883d; --good-soft: #dafbe1; --warn: #b26b00; --warn-soft: #fff1d6;
+  --bad: #cf222e; --bad-soft: #ffe2e0; --edge: #9aa4b0; --shadow: 0 1px 2px rgba(0,0,0,.06);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1216; --surface: #171b21; --surface-2: #1f242c; --border: #2d333b;
+    --text: #e6edf3; --muted: #8d96a0; --accent: #6ea8fe; --accent-soft: #1b2a44;
+    --good: #3fb950; --good-soft: #12301b; --warn: #e3a32b; --warn-soft: #342610;
+    --bad: #f8514c; --bad-soft: #3d1517; --edge: #56606b; --shadow: none; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1216; --surface: #171b21; --surface-2: #1f242c; --border: #2d333b;
+  --text: #e6edf3; --muted: #8d96a0; --accent: #6ea8fe; --accent-soft: #1b2a44;
+  --good: #3fb950; --good-soft: #12301b; --warn: #e3a32b; --warn-soft: #342610;
+  --bad: #f8514c; --bad-soft: #3d1517; --edge: #56606b; --shadow: none; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+a { color: var(--accent); }
+header { padding: 20px 24px 0; max-width: 1400px; margin: 0 auto; display: flex; gap: 16px;
+  align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+.sub { color: var(--muted); font-size: 13px; word-break: break-all; }
+main { max-width: 1400px; margin: 0 auto; padding: 0 24px 40px; }
+nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 16px 0 20px; overflow-x: auto; }
+nav.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted);
+  padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+nav.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+nav.tabs .count { background: var(--surface-2); border-radius: 10px; padding: 1px 7px; font-size: 12px; margin-left: 4px; }
+nav.tabs .count.bad { background: var(--bad-soft); color: var(--bad); }
+.panel { display: none; } .panel.active { display: block; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; box-shadow: var(--shadow); }
+.grid { display: grid; gap: 16px; }
+.grid > * { min-width: 0; }
+.tiles { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 16px; }
+.tile .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.tile .value { font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.tile .hint { color: var(--muted); font-size: 12px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); margin-bottom: 16px; }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); } .muted { color: var(--muted); }
+.badge { display: inline-block; min-width: 42px; text-align: center; border-radius: 6px; padding: 2px 6px;
+  font-weight: 700; font-variant-numeric: tabular-nums; font-size: 13px; }
+.badge.good { background: var(--good-soft); } .badge.warn { background: var(--warn-soft); } .badge.bad { background: var(--bad-soft); }
+.chip { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600;
+  background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.chip.bad { background: var(--bad-soft); color: var(--bad); } .chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.good { background: var(--good-soft); color: var(--good); }
+.stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--surface-2); margin-top: 10px; }
+.stack span { display: block; height: 100%; }
+/* histogram */
+.hist { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding-top: 10px; }
+.hist .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%;
+  cursor: pointer; border-radius: 6px; }
+.hist .col:hover { background: var(--surface-2); }
+.hist .bar { width: 70%; border-radius: 4px 4px 0 0; min-height: 2px; }
+.hist .n { font-size: 12px; color: var(--muted); margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+.hist .x { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.hbars .row { display: grid; grid-template-columns: 190px 1fr 70px; gap: 10px; align-items: center; margin: 6px 0; font-size: 13px; }
+.hbars .track { background: var(--surface-2); border-radius: 4px; height: 12px; overflow: hidden; }
+.hbars .fill { background: var(--warn); height: 100%; border-radius: 4px; }
+.hbars .num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; gap: 10px; align-items: center; padding: 7px 4px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.list li:last-child { border-bottom: 0; }
+.list li:hover { background: var(--surface-2); }
+.list .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* toolbar + tables */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+input[type="search"], select { background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 10px; font: inherit; }
+input[type="search"] { min-width: 260px; flex: 1; max-width: 420px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { background: var(--surface); color: var(--muted); border: 0; border-right: 1px solid var(--border);
+  padding: 6px 12px; font: inherit; cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.btn { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+  padding: 6px 12px; font: inherit; cursor: pointer; }
+.btn:hover { background: var(--surface-2); }
+label.check { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); cursor: pointer; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em;
+  position: sticky; top: 0; background: var(--surface); cursor: pointer; user-select: none; white-space: nowrap; }
+th.sorted::after { content: " ▾"; } th.sorted.asc::after { content: " ▴"; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr.row { cursor: pointer; } tbody tr.row:hover { background: var(--surface-2); }
+tr.detail > td { background: var(--surface-2); padding: 14px 16px; }
+td.path { word-break: break-all; }
+.finding { display: grid; grid-template-columns: 82px 52px 190px 1fr; gap: 8px; padding: 5px 0; font-size: 13px;
+  border-bottom: 1px dashed var(--border); align-items: baseline; }
+.finding:last-child { border-bottom: 0; }
+.sev-CRITICAL { color: var(--bad); font-weight: 700; } .sev-WARNING { color: var(--warn); font-weight: 700; }
+.sev-INFO { color: var(--muted); }
+.detail h3 { font-size: 13px; margin: 12px 0 6px; } .detail h3:first-child { margin-top: 0; }
+table.mini th { position: static; background: none; }
+table.mini td, table.mini th { padding: 4px 10px; font-size: 13px; }
+.more { text-align: center; padding: 12px; }
+.empty { color: var(--muted); padding: 24px; text-align: center; }
+/* packages */
+.pair { border: 1px solid var(--border); border-left: 4px solid var(--bad); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; background: var(--surface); }
+.pair .title { font-weight: 700; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pair .dir { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; padding: 8px 10px;
+  background: var(--surface-2); border-radius: 6px; cursor: pointer; }
+.pair .ev { grid-column: 1 / -1; display: none; margin-top: 4px; }
+.pair .dir.open .ev { display: block; }
+.ev div { padding: 2px 0; color: var(--muted); overflow-wrap: anywhere; }
+.pair .dir > span, .pair .title .mono { overflow-wrap: anywhere; min-width: 0; }
+.group .chip { white-space: normal; overflow-wrap: anywhere; }
+.arrow { color: var(--muted); padding: 0 4px; }
+.path-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
+.graphwrap { position: relative; display: grid; grid-template-columns: 1fr 320px; gap: 0; height: 640px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.graphwrap svg { width: 100%; height: 100%; cursor: grab; display: block; touch-action: none; }
+.graphwrap svg.dragging { cursor: grabbing; }
+.side { border-left: 1px solid var(--border); padding: 14px; overflow: auto; font-size: 13px; }
+.side h3 { font-size: 14px; margin: 0 0 6px; word-break: break-all; }
+.side .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 12px; }
+.side .kv span:nth-child(odd) { color: var(--muted); }
+.side ul { list-style: none; padding: 0; margin: 4px 0 12px; }
+.side li { padding: 3px 0; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+.side li:hover { color: var(--accent); }
+.legend { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--muted); display: flex; gap: 14px;
+  background: var(--surface); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); }
+.legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+svg text { fill: var(--text); font-size: 11px; pointer-events: none; }
+.node circle { stroke: var(--surface); stroke-width: 1.5px; cursor: pointer; }
+.node.dim, .link.dim { opacity: .12; }
+.node.sel circle { stroke: var(--accent); stroke-width: 3px; }
+.dsm { overflow: auto; max-height: 680px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.dsm table { width: auto; border-collapse: separate; border-spacing: 0; }
+.dsm td, .dsm th { padding: 0; border: 0; }
+.dsm th.rowh { position: sticky; left: 0; background: var(--surface); text-align: left; padding: 0 8px; font-size: 12px;
+  text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 400; white-space: nowrap; z-index: 1; cursor: default; }
+.dsm th.colh { font-size: 11px; color: var(--muted); width: 26px; text-align: center; padding: 4px 0; cursor: default; }
+.dsm td.c { width: 26px; height: 24px; text-align: center; font-size: 11px; border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.dsm td.c.has { background: var(--accent-soft); color: var(--accent); cursor: pointer; }
+.dsm td.c.cyc { background: var(--bad-soft); color: var(--bad); font-weight: 700; cursor: pointer; }
+.dsm td.c.diag { background: var(--surface-2); }
+.dsm tr.hl th.rowh, .dsm td.c.hl { outline: 1px solid var(--accent); outline-offset: -1px; }
+.note { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.tile.link { cursor: pointer; } .tile.link:hover { border-color: var(--accent); }
+.explain { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 4px 0 16px; }
+.explain > div { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; font-size: 13px; }
+.explain h3 { font-size: 13px; margin: 6px 0 4px; }
+.explain p { margin: 0; color: var(--muted); }
+.explain svg { display: block; height: 46px; }
+.explain svg text { font-size: 12px; font-weight: 600; }
+.verdict { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-weight: 600; }
+.verdict.bad { background: var(--bad-soft); color: var(--bad); } .verdict.good { background: var(--good-soft); color: var(--good); }
+.group .row { display: grid; grid-template-columns: 130px 1fr; gap: 10px; margin-top: 10px; align-items: start; }
+.group .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; padding-top: 3px; }
+.group .path-chips { margin-top: 0; }
+.group .dir { margin-top: 6px; }
+.btn.small { padding: 2px 10px; font-size: 12px; font-weight: 500; margin-left: auto; }
+.pairlist { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.tip { position: fixed; pointer-events: none; background: var(--text); color: var(--bg); padding: 5px 8px; border-radius: 6px;
+  font-size: 12px; z-index: 10; display: none; max-width: 420px; }
+@media (max-width: 860px) {
+  header, main { padding-left: 16px; padding-right: 16px; }
+  .graphwrap { grid-template-columns: 1fr; height: auto; } .graphwrap svg { height: 460px; }
+  .side { border-left: 0; border-top: 1px solid var(--border); }
+  .finding { grid-template-columns: 70px 1fr; } .finding .cat { display: none; }
+  .two { grid-template-columns: 1fr; } input[type="search"] { min-width: 0; }
+  .hbars .row { grid-template-columns: 120px 1fr 50px; }
+  .explain { grid-template-columns: 1fr; } .group .row { grid-template-columns: 1fr; gap: 4px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Code Health Report</h1>
+    <div class="sub" id="meta"></div>
+  </div>
+  <button class="btn" id="theme" title="Toggle light/dark theme">◐ Theme</button>
+</header>
+<main>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button role="tab" data-tab="files" aria-selected="false">Files <span class="count" id="filesCount"></span></button>
+    <button role="tab" data-tab="packages" aria-selected="false" id="pkgTab" hidden>Packages <span class="count" id="pkgCount"></span></button>
+  </nav>
+
+  <section class="panel active" id="panel-overview">
+    <div class="grid tiles" id="tiles"></div>
+    <div class="card" id="structure" hidden style="margin-bottom:16px"></div>
+    <div class="grid two">
+      <div class="card"><h2>Score distribution</h2><div class="hist" id="hist"></div>
+        <p class="note" style="margin:8px 0 0">Click a bar to list those files.</p></div>
+      <div class="card"><h2>What lowers the scores</h2><div class="hbars" id="cats"></div></div>
+    </div>
+    <div class="grid two">
+      <div class="card"><h2>Lowest-scoring files</h2><ul class="list" id="worst"></ul></div>
+      <div class="card"><h2>Most complex functions</h2><ul class="list" id="complex"></ul></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-files">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Filter by path, package or function…" aria-label="Filter files">
+      <div class="seg" id="statusSeg">
+        <button aria-pressed="true" data-v="">All</button><button aria-pressed="false" data-v="Healthy">Healthy</button>
+        <button aria-pressed="false" data-v="Warning">Warning</button><button aria-pressed="false" data-v="Alert">Alert</button>
+      </div>
+      <select id="lang" aria-label="Language"><option value="">All languages</option><option>Java</option><option>JavaScript</option></select>
+      <span class="muted" id="shown"></span>
+    </div>
+    <div class="tablewrap">
+      <table id="filesTable">
+        <thead><tr>
+          <th class="num" data-k="score">Score</th><th data-k="status">Status</th><th data-k="path">File</th>
+          <th class="num" data-k="code">Code</th><th class="num" data-k="fns">Functions</th>
+          <th class="num" data-k="issues">Findings</th><th class="num" data-k="dup">Duplicated</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="more" id="moreWrap" hidden><button class="btn" id="more">Show more</button></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-packages">
+    <div class="toolbar" id="graphLangBar" hidden><div class="seg" id="graphLang"></div></div>
+    <div class="grid tiles" id="pkgTiles"></div>
+    <div class="toolbar">
+      <div class="seg" id="pkgView">
+        <button aria-pressed="true" data-v="issues">Two-way &amp; cycles</button>
+        <button aria-pressed="false" data-v="graph">Graph</button>
+        <button aria-pressed="false" data-v="matrix">Matrix</button>
+        <button aria-pressed="false" data-v="metrics">Metrics</button>
+      </div>
+    </div>
+    <div id="pv-issues"></div>
+    <div id="pv-graph" hidden>
+      <div class="toolbar">
+        <input type="search" id="gq" placeholder="Highlight package…" aria-label="Highlight package">
+        <label class="check"><input type="checkbox" id="onlyCycles"> Only packages in cycles</label>
+        <label class="check"><input type="checkbox" id="labels" checked> Labels</label>
+        <button class="btn" id="relayout">Re-layout</button>
+        <button class="btn" id="fit">Fit</button>
+      </div>
+      <div class="graphwrap">
+        <svg id="graph" aria-label="Package dependency graph"></svg>
+        <div class="side" id="side"></div>
+        <div class="legend"><span><i style="background:var(--edge)"></i>depends on</span>
+          <span><i style="background:var(--bad)"></i>part of a cycle</span>
+          <span>node size = number of types</span></div>
+      </div>
+    </div>
+    <div id="pv-matrix" hidden>
+      <p class="note">Dependency structure matrix: row <b>uses</b> column. Packages are ordered so that dependencies
+        appear <b>below</b> the diagonal wherever possible. <span class="bad">Red</span> cells are dependencies inside a cycle group (any red cell above the diagonal closes a cycle); blue cells are fine. Click a cell for the code behind it.</p>
+      <div class="dsm" id="dsm"></div>
+      <div class="card" id="cellInfo" style="margin-top:12px" hidden></div>
+    </div>
+    <div id="pv-metrics" hidden>
+      <div class="grid two">
+        <div class="card"><h2>Main sequence</h2>
+          <p class="note">Abstractness vs. instability. Packages near the dashed line are balanced; bottom-left is
+            the “zone of pain” (concrete and heavily used), top-right the “zone of uselessness”.</p>
+          <svg id="scatter" viewBox="0 0 360 300" style="width:100%;max-width:520px"></svg></div>
+        <div class="card"><h2>Reading the metrics</h2>
+          <p class="note" style="margin:0"><b>Ca</b> afferent coupling: packages that use this one.<br>
+          <b>Ce</b> efferent coupling: packages this one uses.<br>
+          <b>I</b> instability = Ce / (Ca + Ce): 0 is stable (many dependants), 1 is unstable.<br>
+          <b>A</b> abstractness = interfaces and abstract classes / all types.<br>
+          <b>D</b> distance from the main sequence = |A + I − 1|: high values deserve a look.</p></div>
+      </div>
+      <div class="tablewrap"><table id="metricsTable"><thead><tr>
+        <th data-k="name">Package</th><th class="num" data-k="files">Files</th><th class="num" data-k="types">Types</th>
+        <th class="num" data-k="afferent">Ca</th><th class="num" data-k="efferent">Ce</th>
+        <th class="num" data-k="instability">I</th><th class="num" data-k="abstractness">A</th>
+        <th class="num" data-k="distance">D</th><th data-k="cycleGroup">Cycle</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+const DATA = {
+  "tool": {"name": "codehealth", "version": "1.0.0"},
+  "root": "/home/user/codehealth/samples/glacier",
+  "generated": "2026-12-03T09:53:59Z",
+  "files": [
+    {"path": "src/main/java/dk/ice/glacier/api/OrderApi.java", "language": "Java", "score": 10.0, "status": "Healthy", "package": "dk.ice.glacier.api",
+     "lines": {"total": 7, "code": 5, "comment": 0, "blank": 2, "duplicated": 0},
+     "findings": [],
+     "functions": []},
+    {"path": "src/main/java/dk/ice/glacier/domain/Order.java", "language": "Java", "score": 10.0, "status": "Healthy", "package": "dk.ice.glacier.domain",
+     "lines": {"total": 21, "code": 16, "comment": 0, "blank": 5, "duplicated": 0},
+     "findings": [],
+     "functions": [
+       {"name": "Order", "startLine": 9, "endLine": 12, "linesOfCode": 4, "complexity": 1, "maxNesting": 0, "bumps": 0, "parameters": 2},
+       {"name": "total", "startLine": 14, "endLine": 16, "linesOfCode": 3, "complexity": 1, "maxNesting": 0, "bumps": 0, "parameters": 0},
+       {"name": "id", "startLine": 18, "endLine": 20, "linesOfCode": 3, "complexity": 1, "maxNesting": 0, "bumps": 0, "parameters": 0}
+     ]},
+    {"path": "src/main/java/dk/ice/glacier/repo/OrderRepository.java", "language": "Java", "score": 10.0, "status": "Healthy", "package": "dk.ice.glacier.repo",
+     "lines": {"total": 13, "code": 10, "comment": 0, "blank": 3, "duplicated": 0},
+     "findings": [],
+     "functions": [
+       {"name": "load", "startLine": 10, "endLine": 12, "linesOfCode": 3, "complexity": 1, "maxNesting": 0, "bumps": 0, "parameters": 1}
+     ]},
+    {"path": "src/main/java/dk/ice/glacier/service/OrderService.java", "language": "Java", "score": 10.0, "status": "Healthy", "package": "dk.ice.glacier.service",
+     "lines": {"total": 18, "code": 15, "comment": 0, "blank": 3, "duplicated": 0},
+     "findings": [],
+     "functions": [
+       {"name": "find", "startLine": 12, "endLine": 17, "linesOfCode": 6, "complexity": 2, "maxNesting": 1, "bumps": 0, "parameters": 1}
+     ]},
+    {"path": "src/main/java/dk/ice/glacier/service/PriceCalculator.java", "language": "Java", "score": 10.0, "status": "Healthy", "package": "dk.ice.glacier.service",
+     "lines": {"total": 11, "code": 8, "comment": 0, "blank": 3, "duplicated": 0},
+     "findings": [],
+     "functions": [
+       {"name": "PriceCalculator", "startLine": 6, "endLine": 6, "linesOfCode": 1, "complexity": 1, "maxNesting": 0, "bumps": 0, "parameters": 0},
+       {"name": "withVat", "startLine": 8, "endLine": 10, "linesOfCode": 3, "complexity": 1, "maxNesting": 0, "bumps": 0, "parameters": 1}
+     ]},
+    {"path": "src/main/java/dk/ice/glacier/util/Numbers.java", "language": "Java", "score": 10.0, "status": "Healthy", "package": "dk.ice.glacier.util",
+     "lines": {"total": 9, "code": 7, "comment": 0, "blank": 2, "duplicated": 0},
+     "findings": [],
+     "functions": [
+       {"name": "Numbers", "startLine": 4, "endLine": 4, "linesOfCode": 1, "complexity": 1, "maxNesting": 0, "bumps": 0, "parameters": 0},
+       {"name": "round2", "startLine": 6, "endLine": 8, "linesOfCode": 3, "complexity": 1, "maxNesting": 0, "bumps": 0, "parameters": 1}
+     ]},
+    {"path": "src/main/java/dk/ice/glacier/web/OrderController.java", "language": "Java", "score": 10.0, "status": "Healthy", "package": "dk.ice.glacier.web",
+     "lines": {"total": 14, "code": 11, "comment": 0, "blank": 3, "duplicated": 0},
+     "findings": [],
+     "functions": [
+       {"name": "show", "startLine": 9, "endLine": 13, "linesOfCode": 5, "complexity": 2, "maxNesting": 0, "bumps": 0, "parameters": 1}
+     ]},
+    {"path": "src/main/java/dk/ice/glacier/web/SessionContext.java", "language": "Java", "score": 10.0, "status": "Healthy", "package": "dk.ice.glacier.web",
+     "lines": {"total": 13, "code": 10, "comment": 0, "blank": 3, "duplicated": 0},
+     "findings": [],
+     "functions": [
+       {"name": "current", "startLine": 6, "endLine": 8, "linesOfCode": 3, "complexity": 1, "maxNesting": 0, "bumps": 0, "parameters": 0},
+       {"name": "isAdmin", "startLine": 10, "endLine": 12, "linesOfCode": 3, "complexity": 1, "maxNesting": 0, "bumps": 0, "parameters": 0}
+     ]}
+  ],
+  "packages": [
+    {"language": "Java",
+     "nodes": [
+       {"name": "dk.ice.glacier.api", "files": 1, "types": 1, "abstractTypes": 1, "afferent": 1, "efferent": 1, "instability": 0.5, "abstractness": 1.0, "distance": 0.5, "cycleGroup": 0},
+       {"name": "dk.ice.glacier.domain", "files": 1, "types": 1, "abstractTypes": 0, "afferent": 4, "efferent": 1, "instability": 0.2, "abstractness": 0.0, "distance": 0.8, "cycleGroup": 0},
+       {"name": "dk.ice.glacier.repo", "files": 1, "types": 1, "abstractTypes": 0, "afferent": 1, "efferent": 1, "instability": 0.5, "abstractness": 0.0, "distance": 0.5, "cycleGroup": 0},
+       {"name": "dk.ice.glacier.service", "files": 2, "types": 2, "abstractTypes": 0, "afferent": 2, "efferent": 5, "instability": 0.71, "abstractness": 0.0, "distance": 0.29, "cycleGroup": 0},
+       {"name": "dk.ice.glacier.util", "files": 1, "types": 1, "abstractTypes": 0, "afferent": 1, "efferent": 0, "instability": 0.0, "abstractness": 0.0, "distance": 1.0, "cycleGroup": null},
+       {"name": "dk.ice.glacier.web", "files": 2, "types": 2, "abstractTypes": 0, "afferent": 1, "efferent": 2, "instability": 0.67, "abstractness": 0.0, "distance": 0.33, "cycleGroup": 0}
+     ],
+     "edges": [
+       {"from": "dk.ice.glacier.api", "to": "dk.ice.glacier.domain", "references": 1, "files": 1, "cyclic": true, "evidence": [{"file": "src/main/java/dk/ice/glacier/api/OrderApi.java", "line": 3, "ref": "import dk.ice.glacier.domain.Order"}]},
+       {"from": "dk.ice.glacier.domain", "to": "dk.ice.glacier.service", "references": 1, "files": 1, "cyclic": true, "evidence": [{"file": "src/main/java/dk/ice/glacier/domain/Order.java", "line": 3, "ref": "import dk.ice.glacier.service.PriceCalculator"}]},
+       {"from": "dk.ice.glacier.repo", "to": "dk.ice.glacier.domain", "references": 1, "files": 1, "cyclic": true, "evidence": [{"file": "src/main/java/dk/ice/glacier/repo/OrderRepository.java", "line": 5, "ref": "import dk.ice.glacier.domain.Order"}]},
+       {"from": "dk.ice.glacier.service", "to": "dk.ice.glacier.api", "references": 1, "files": 1, "cyclic": true, "evidence": [{"file": "src/main/java/dk/ice/glacier/service/OrderService.java", "line": 3, "ref": "import dk.ice.glacier.api.OrderApi"}]},
+       {"from": "dk.ice.glacier.service", "to": "dk.ice.glacier.domain", "references": 1, "files": 1, "cyclic": true, "evidence": [{"file": "src/main/java/dk/ice/glacier/service/OrderService.java", "line": 4, "ref": "import dk.ice.glacier.domain.Order"}]},
+       {"from": "dk.ice.glacier.service", "to": "dk.ice.glacier.repo", "references": 1, "files": 1, "cyclic": true, "evidence": [{"file": "src/main/java/dk/ice/glacier/service/OrderService.java", "line": 5, "ref": "import dk.ice.glacier.repo.OrderRepository"}]},
+       {"from": "dk.ice.glacier.service", "to": "dk.ice.glacier.util", "references": 1, "files": 1, "cyclic": false, "evidence": [{"file": "src/main/java/dk/ice/glacier/service/PriceCalculator.java", "line": 3, "ref": "import static dk.ice.glacier.util.Numbers.round2"}]},
+       {"from": "dk.ice.glacier.service", "to": "dk.ice.glacier.web", "references": 1, "files": 1, "cyclic": true, "evidence": [{"file": "src/main/java/dk/ice/glacier/service/OrderService.java", "line": 6, "ref": "import dk.ice.glacier.web.SessionContext"}]},
+       {"from": "dk.ice.glacier.web", "to": "dk.ice.glacier.domain", "references": 1, "files": 1, "cyclic": true, "evidence": [{"file": "src/main/java/dk/ice/glacier/web/OrderController.java", "line": 3, "ref": "import dk.ice.glacier.domain.Order"}]},
+       {"from": "dk.ice.glacier.web", "to": "dk.ice.glacier.service", "references": 2, "files": 1, "cyclic": true, "evidence": [{"file": "src/main/java/dk/ice/glacier/web/OrderController.java", "line": 4, "ref": "import dk.ice.glacier.service.*"}, {"file": "src/main/java/dk/ice/glacier/web/OrderController.java", "line": 11, "ref": "dk.ice.glacier.service.PriceCalculator.withVat"}]}
+     ],
+     "twoWay": [{"a": "dk.ice.glacier.service", "b": "dk.ice.glacier.web", "weaker": {"from": "dk.ice.glacier.service", "to": "dk.ice.glacier.web"}}, {"a": "dk.ice.glacier.domain", "b": "dk.ice.glacier.service", "weaker": {"from": "dk.ice.glacier.domain", "to": "dk.ice.glacier.service"}}],
+     "cycles": [{"packages": ["dk.ice.glacier.api", "dk.ice.glacier.domain", "dk.ice.glacier.repo", "dk.ice.glacier.service", "dk.ice.glacier.web"], "path": ["dk.ice.glacier.api", "dk.ice.glacier.domain", "dk.ice.glacier.service", "dk.ice.glacier.api"], "internalEdges": 9, "twoWay": [["dk.ice.glacier.service", "dk.ice.glacier.web"], ["dk.ice.glacier.domain", "dk.ice.glacier.service"]], "cuts": [{"from": "dk.ice.glacier.domain", "to": "dk.ice.glacier.service", "references": 1, "files": 1}, {"from": "dk.ice.glacier.service", "to": "dk.ice.glacier.web", "references": 1, "files": 1}]}]}
+  ],
+  "summary": {"files": 8, "failed": 0, "linesOfCode": 82, "averageScore": 10.0, "weightedScore": 10.0, "twoWayDependencies": 2, "packageCycles": 1}
+};
+(function () {
+  "use strict";
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const fmt = n => Number(n).toLocaleString("en-US");
+  const band = s => s == null ? "bad" : s >= 9 ? "good" : s >= 4 ? "warn" : "bad";
+  const store = {
+    get(k) { try { return localStorage.getItem("codehealth." + k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem("codehealth." + k, v); } catch (e) { /* ignore */ } }
+  };
+
+  // ------------------------------------------------------------ theme
+  const savedTheme = store.get("theme");
+  if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+  $("#theme").addEventListener("click", () => {
+    const dark = getComputedStyle(document.documentElement).colorScheme === "dark";
+    document.documentElement.dataset.theme = dark ? "light" : "dark";
+    store.set("theme", document.documentElement.dataset.theme);
+  });
+
+  const files = DATA.files.map(f => Object.assign(f, {
+    code: f.lines ? f.lines.code : 0, fns: f.functions ? f.functions.length : 0,
+    issues: (f.findings || []).filter(x => x.penalty > 0).length, dup: f.lines ? f.lines.duplicated : 0
+  }));
+  const graphs = DATA.packages || [];
+  const S = DATA.summary;
+
+  $("#meta").innerHTML = (DATA.root ? '<span class="mono">' + esc(DATA.root) + "</span> · " : "") +
+    "generated " + esc(new Date(DATA.generated).toLocaleString()) + " · codehealth " + esc(DATA.tool.version);
+  $("#filesCount").textContent = files.length;
+
+  // ------------------------------------------------------------ tabs (state in URL hash)
+  function showTab(name) {
+    $$("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+    $$(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + name));
+    if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+    if (name === "packages" && pkgView === "graph") startGraph();
+  }
+  $$("#tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+  // ------------------------------------------------------------ overview
+  const ok = files.filter(f => f.score != null);
+  const healthy = ok.filter(f => f.score >= 9).length, alert = ok.filter(f => f.score < 4).length;
+  const warning = ok.length - healthy - alert;
+  const tw = graphs.reduce((a, g) => a + g.twoWay.length, 0), cy = graphs.reduce((a, g) => a + g.cycles.length, 0);
+  let tiles = [
+    ["Files analysed", fmt(S.files), S.failed ? S.failed + " failed" : ""],
+    ["Lines of code", fmt(S.linesOfCode), ""],
+    ["Average score", '<span class="' + band(S.averageScore) + '">' + S.averageScore.toFixed(1) + "</span>", "per file"],
+    ["Weighted score", '<span class="' + band(S.weightedScore) + '">' + S.weightedScore.toFixed(1) + "</span>", "weighted by lines of code"]
+  ];
+  if (DATA.packages) tiles.push(["Two-way dependencies", '<span class="' + (tw ? "bad" : "good") + '">' + tw + "</span>",
+    (cy ? cy + " cycle group" + (cy > 1 ? "s" : "") : "no package cycles") + " · details ↓", "structure"]);
+  $("#tiles").innerHTML = tiles.map(t => '<div class="card tile' + (t[3] ? ' link" data-scroll="' + t[3] + '" title="What does this mean? Click for details"' : '"') +
+    '><div class="label">' + t[0] + '</div><div class="value">' + t[1] + '</div><div class="hint">' + t[2] + "</div></div>").join("") +
+    '<div class="card tile"><div class="label">Health</div><div class="hint" style="margin-top:6px">' +
+    '<span class="good">' + healthy + " healthy</span> · <span class=\"warn\">" + warning + " warning</span> · " +
+    '<span class="bad">' + alert + ' alert</span></div><div class="stack">' +
+    '<span style="width:' + pct(healthy) + '%;background:var(--good)"></span><span style="width:' + pct(warning) +
+    '%;background:var(--warn)"></span><span style="width:' + pct(alert) + '%;background:var(--bad)"></span></div></div>';
+  function pct(n) { return ok.length ? (100 * n / ok.length).toFixed(2) : 0; }
+
+  const bins = Array.from({length: 10}, (_, i) => ok.filter(f => Math.min(10, Math.max(1, Math.floor(f.score))) === i + 1).length);
+  const maxBin = Math.max(1, ...bins);
+  $("#hist").innerHTML = bins.map((n, i) => '<div class="col" data-min="' + (i + 1) + '" title="' + n + " file(s) scoring " +
+    (i + 1) + (i < 9 ? "–" + (i + 1) + ".9" : "") + '"><div class="n">' + n + '</div><div class="bar" style="height:' +
+    (100 * n / maxBin) + "%;background:var(--" + ({good: "good", warn: "warn", bad: "bad"})[band(i + 1)] +
+    ')"></div><div class="x">' + (i + 1) + "</div></div>").join("");
+  $$("#hist .col").forEach(c => c.addEventListener("click", () => {
+    const min = +c.dataset.min; filter.range = [min, min === 10 ? 10.01 : min + 1]; filter.status = "";
+    syncStatusSeg(); renderFiles(); showTab("files");
+  }));
+
+  const cats = {};
+  files.forEach(f => (f.findings || []).forEach(x => {
+    if (x.penalty <= 0) return;
+    const c = cats[x.category] || (cats[x.category] = {pen: 0, n: 0}); c.pen += x.penalty; c.n++;
+  }));
+  const catList = Object.entries(cats).sort((a, b) => b[1].pen - a[1].pen);
+  const maxPen = Math.max(1e-9, ...catList.map(c => c[1].pen));
+  $("#cats").innerHTML = catList.length ? catList.map(([k, v]) => '<div class="row"><span>' + esc(k) +
+    '</span><div class="track"><div class="fill" style="width:' + (100 * v.pen / maxPen) + '%"></div></div><span class="num">' +
+    v.n + "</span></div>").join("") + '<p class="note" style="margin:8px 0 0">Bar length = total score points deducted; number = findings.</p>'
+    : '<div class="empty">No findings — every file is healthy.</div>';
+
+  $("#worst").innerHTML = ok.slice().sort((a, b) => a.score - b.score).slice(0, 10).map(f =>
+    '<li data-path="' + esc(f.path) + '"><span class="badge ' + band(f.score) + '">' + f.score.toFixed(1) +
+    '</span><span class="grow mono">' + esc(f.path) + '</span><span class="muted">' + f.issues + " findings</span></li>").join("");
+  const allFns = [];
+  ok.forEach(f => (f.functions || []).forEach(fn => allFns.push([fn, f])));
+  allFns.sort((a, b) => b[0].complexity - a[0].complexity);
+  $("#complex").innerHTML = allFns.slice(0, 10).map(([fn, f]) => '<li data-path="' + esc(f.path) +
+    '"><span class="badge ' + (fn.complexity > 20 ? "bad" : fn.complexity > 10 ? "warn" : "good") + '" title="cyclomatic complexity">' +
+    fn.complexity + '</span><span class="grow"><b>' + esc(fn.name) + '</b> <span class="muted mono">' + esc(f.path) + ":" +
+    fn.startLine + '</span></span><span class="muted">' + fn.linesOfCode + " lines</span></li>").join("") ||
+    '<div class="empty">No functions found.</div>';
+  $$("#worst li, #complex li").forEach(li => li.addEventListener("click", () => openFile(li.dataset.path)));
+
+  // ------------------------------------------------------------ files table
+  const filter = {q: "", status: "", lang: "", range: null};
+  let sortKey = "score", sortAsc = true, limit = 300, expanded = new Set();
+  function syncStatusSeg() { $$("#statusSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === filter.status && !filter.range))); }
+  $("#q").addEventListener("input", e => { filter.q = e.target.value.toLowerCase(); limit = 300; renderFiles(); });
+  $("#lang").addEventListener("change", e => { filter.lang = e.target.value; renderFiles(); });
+  $$("#statusSeg button").forEach(b => b.addEventListener("click", () => { filter.status = b.dataset.v; filter.range = null; syncStatusSeg(); renderFiles(); }));
+  $$("#filesTable th").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.k; if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = k === "score" || k === "path" || k === "status"; }
+    renderFiles();
+  }));
+  $("#more").addEventListener("click", () => { limit += 500; renderFiles(); });
+
+  function matches(f) {
+    if (filter.status && f.status !== filter.status) return false;
+    if (filter.lang && f.language !== filter.lang) return false;
+    if (filter.range && (f.score == null || f.score < filter.range[0] || f.score >= filter.range[1])) return false;
+    if (filter.q) {
+      const q = filter.q;
+      if (f.path.toLowerCase().includes(q) || (f.package || "").toLowerCase().includes(q)) return true;
+      return (f.functions || []).some(fn => fn.name.toLowerCase().includes(q));
+    }
+    return true;
+  }
+  function renderFiles() {
+    const rows = files.filter(matches).sort((a, b) => {
+      let x = a[sortKey], y = b[sortKey];
+      if (x == null) x = -1; if (y == null) y = -1;
+      const c = typeof x === "string" ? x.localeCompare(y) : x - y;
+      return (sortAsc ? c : -c) || a.path.localeCompare(b.path);
+    });
+    $$("#filesTable th").forEach(th => { th.classList.toggle("sorted", th.dataset.k === sortKey); th.classList.toggle("asc", th.dataset.k === sortKey && sortAsc); });
+    const shown = rows.slice(0, limit);
+    $("#filesTable tbody").innerHTML = shown.map(f => {
+      const id = esc(f.path);
+      return '<tr class="row" data-path="' + id + '"><td class="num"><span class="badge ' + band(f.score) + '">' +
+        (f.score == null ? "–" : f.score.toFixed(1)) + "</span></td><td>" + esc(f.status) + '</td><td class="path mono">' + id +
+        (f.package ? ' <span class="muted">' + esc(f.package) + "</span>" : "") + '</td><td class="num">' + fmt(f.code) +
+        '</td><td class="num">' + f.fns + '</td><td class="num">' + f.issues + '</td><td class="num">' + (f.dup || "") + "</td></tr>" +
+        (expanded.has(f.path) ? detailRow(f) : "");
+    }).join("") || '<tr><td colspan="7" class="empty">No files match.</td></tr>';
+    $("#shown").textContent = (rows.length === files.length ? "" : rows.length + " of ") + files.length + " files" +
+      (filter.range ? " · score " + filter.range[0] + (filter.range[0] < 10 ? "–" + (filter.range[0] + 0.9) : "") : "");
+    $("#moreWrap").hidden = rows.length <= limit;
+    $$("#filesTable tr.row").forEach(tr => tr.addEventListener("click", () => {
+      const p = tr.dataset.path; expanded.has(p) ? expanded.delete(p) : expanded.add(p); renderFiles();
+    }));
+  }
+  function detailRow(f) {
+    if (f.error) return '<tr class="detail"><td colspan="7"><span class="bad">' + esc(f.error) + "</span></td></tr>";
+    const fd = (f.findings || []).map(x => '<div class="finding"><span class="sev-' + x.severity + '">' + x.severity +
+      '</span><span class="muted">' + (x.penalty > 0 ? "−" + x.penalty.toFixed(2) : "") + '</span><span class="cat">' +
+      esc(x.category) + "</span><span>" + (x.function ? "<b>" + esc(x.function) + "</b> " : "") +
+      '<span class="muted">line ' + x.line + "</span> · " + esc(x.message) + "</span></div>").join("");
+    const fns = (f.functions || []).slice().sort((a, b) => b.complexity - a.complexity).slice(0, 15);
+    return '<tr class="detail"><td colspan="7"><div class="detail"><h3>Findings</h3>' +
+      (fd || '<span class="good">No findings — this file is healthy.</span>') +
+      '<h3>Lines</h3><span class="muted">' + f.lines.total + " total · " + f.lines.code + " code · " + f.lines.comment +
+      " comment · " + f.lines.blank + " blank" + (f.lines.duplicated ? " · " + f.lines.duplicated + " duplicated" : "") + "</span>" +
+      (fns.length ? "<h3>Functions" + (f.functions.length > 15 ? " (15 most complex of " + f.functions.length + ")" : "") +
+      '</h3><table class="mini"><thead><tr><th>Name</th><th class="num">Line</th><th class="num">Complexity</th><th class="num">Lines</th>' +
+      '<th class="num">Nesting</th><th class="num">Params</th></tr></thead><tbody>' + fns.map(fn => "<tr><td><b>" + esc(fn.name) +
+      '</b></td><td class="num">' + fn.startLine + '</td><td class="num ' + (fn.complexity > 10 ? "warn" : "") + '">' + fn.complexity +
+      '</td><td class="num">' + fn.linesOfCode + '</td><td class="num">' + fn.maxNesting + '</td><td class="num">' + fn.parameters +
+      "</td></tr>").join("") + "</tbody></table>" : "") + "</div></td></tr>";
+  }
+  function openFile(path) {
+    filter.q = ""; filter.status = ""; filter.lang = ""; filter.range = null; $("#q").value = ""; $("#lang").value = "";
+    syncStatusSeg(); expanded.add(path); renderFiles(); showTab("files");
+    const tr = $$("#filesTable tr.row").find(r => r.dataset.path === path);
+    if (tr) tr.scrollIntoView({block: "center"});
+  }
+  renderFiles();
+
+  // ------------------------------------------------------------ packages
+  let G = null, pkgView = "issues", graphState = null;
+  function prepare(g, i) {
+    const byName = {};
+    g.nodes.forEach(n => { byName[n.name] = n; n.out = []; n.inc = []; });
+    g.edges.forEach(e => { byName[e.from].out.push(e); byName[e.to].inc.push(e); });
+    // short display names: strip the common package prefix
+    const sep = g.language === "Java" ? "." : "/";
+    let prefix = g.nodes.length > 1 ? g.nodes[0].name.split(sep) : [];
+    g.nodes.forEach(n => { const p = n.name.split(sep); let k = 0; while (k < prefix.length && k < p.length - 1 && p[k] === prefix[k]) k++; prefix = prefix.slice(0, k); });
+    const pre = prefix.length ? prefix.join(sep) + sep : "";
+    g.nodes.forEach(n => n.short = pre && n.name.startsWith(pre) && n.name.length > pre.length ? n.name.slice(pre.length) : n.name);
+    return {g, byName, pre, index: i, unit: g.language === "Java" ? "packages" : "directories"};
+  }
+  const CTX = graphs.map(prepare);
+  function selectGraph(i) {
+    G = CTX[i];
+    $$("#graphLang button").forEach(x => x.setAttribute("aria-pressed", String(+x.dataset.i === i)));
+    renderPkgTiles(); renderIssues(); renderMatrix(); renderMetrics();
+    graphState = null; if (pkgView === "graph") startGraph();
+  }
+  const edgeIn = (ctx, a, b) => ctx.byName[a].out.find(e => e.to === b);
+  const edgeOf = (a, b) => edgeIn(G, a, b);
+
+  function renderPkgTiles() {
+    const g = G.g, inCyc = g.nodes.filter(n => n.cycleGroup != null).length;
+    $("#pkgTiles").innerHTML = [
+      [g.language === "Java" ? "Packages" : "Directories", g.nodes.length, G.pre ? "common prefix " + G.pre.slice(0, -1) : ""],
+      ["Dependencies", g.edges.length, "between internal " + G.unit],
+      ["Two-way", '<span class="' + (g.twoWay.length ? "bad" : "good") + '">' + g.twoWay.length + "</span>", "A uses B and B uses A"],
+      ["Cycle groups", '<span class="' + (g.cycles.length ? "bad" : "good") + '">' + g.cycles.length + "</span>",
+        inCyc + " " + G.unit + " involved"]
+    ].map(t => '<div class="card tile"><div class="label">' + t[0] + '</div><div class="value">' + t[1] +
+      '</div><div class="hint mono" style="word-break:break-all">' + esc(t[2]) + "</div></div>").join("");
+  }
+
+  function evidenceHtml(e) {
+    return e.evidence.map(v => '<div class="mono">' + esc(v.file) + ":" + v.line + " &nbsp; " + esc(v.ref) + "</div>").join("") +
+      (e.references > e.evidence.length ? '<div class="muted">… and ' + (e.references - e.evidence.length) + " more</div>" : "");
+  }
+  function renderIssues() {
+    const g = G.g;
+    let h = "";
+    if (!g.twoWay.length && !g.cycles.length) {
+      h = '<div class="card empty"><span class="good" style="font-size:16px;font-weight:700">No two-way dependencies and no cycles.</span><br>' +
+        "The " + G.unit + " form a clean, layered dependency structure.</div>";
+    }
+    if (g.twoWay.length) {
+      h += '<h2>Two-way dependencies <span class="chip bad">' + g.twoWay.length + "</span></h2>" +
+        '<p class="note">Each pair depends on each other directly. The direction with the fewest references is marked: it is usually the cheaper one to remove (move the shared type, introduce an interface, or invert the dependency). Click a direction to see the code that causes it.</p>';
+      g.twoWay.forEach(p => {
+        const f = edgeOf(p.a, p.b), b = edgeOf(p.b, p.a);
+        h += '<div class="pair"><div class="title"><span class="mono">' + esc(p.a) + '</span><span class="bad">⇄</span><span class="mono">' +
+          esc(p.b) + "</span></div>" + [f, b].map(e => {
+            const weak = p.weaker.from === e.from && p.weaker.to === e.to;
+            return '<div class="dir"><span class="mono">' + esc(G.byName[e.from].short) + '<span class="arrow">→</span>' + esc(G.byName[e.to].short) +
+              "</span><span>" + e.references + " ref" + (e.references === 1 ? "" : "s") + " in " + e.files + " file" + (e.files === 1 ? "" : "s") +
+              (weak ? ' <span class="chip warn">easiest to break</span>' : "") + '</span><div class="ev">' + evidenceHtml(e) + "</div></div>";
+          }).join("") + "</div>";
+      });
+    }
+    if (g.cycles.length) {
+      h += '<h2 style="margin-top:20px">Cycle groups <span class="chip bad">' + g.cycles.length + "</span></h2>" +
+        '<p class="note">' + G.unit.replace(/^./, c => c.toUpperCase()) + " in a group can all reach each other through their dependencies. " +
+        "Each group lists the cheapest set of dependencies to remove to make it acyclic.</p>";
+      g.cycles.forEach((c, k) => h += groupHtml(G, c, k));
+    }
+    $("#pv-issues").innerHTML = h;
+  }
+
+  // ------------------------------------------------------------ cycle groups (shared by Overview and Packages)
+  function groupHtml(ctx, cy, k) {
+    const sh = n => esc(ctx.byName[n].short), unit = ctx.unit, one = unit.replace(/s$/, "");
+    const chips = names => names.map(n => '<span class="chip mono" title="' + esc(n) + '">' + sh(n) + "</span>");
+    const pairs = cy.twoWay.map(([a, b]) => {
+      const f = edgeIn(ctx, a, b), r = edgeIn(ctx, b, a);
+      return '<span title="' + esc(ctx.byName[a].short + " → " + ctx.byName[b].short + ": " + f.references + " reference(s); " +
+        ctx.byName[b].short + " → " + ctx.byName[a].short + ": " + r.references + " reference(s)") + '"><span class="chip bad mono">' +
+        sh(a) + " ⇄ " + sh(b) + '</span> <span class="muted">→ ' + f.references + " · ← " + r.references + " refs</span></span>";
+    });
+    const cutRefs = cy.cuts.reduce((a, c) => a + c.references, 0);
+    const cuts = cy.cuts.map(c => {
+      const e = edgeIn(ctx, c.from, c.to);
+      return '<div class="dir"><span class="mono">' + sh(c.from) + '<span class="arrow">→</span>' + sh(c.to) + "</span><span>" +
+        c.references + " ref" + (c.references === 1 ? "" : "s") + " in " + c.files + " file" + (c.files === 1 ? "" : "s") +
+        '</span><div class="ev">' + evidenceHtml(e) + "</div></div>";
+    }).join("");
+    return '<div class="pair group"><div class="title">Group ' + (k + 1) + ' <span class="muted" style="font-weight:400">· ' +
+      cy.packages.length + " " + unit + " · " + cy.internalEdges + " dependencies inside</span>" +
+      '<button class="btn small" data-show-group="' + ctx.index + ":" + k + '">Show in graph</button></div>' +
+      '<div class="row"><span class="lbl">' + unit + '</span><div class="path-chips">' + chips(cy.packages).join("") + "</div></div>" +
+      '<div class="row"><span class="lbl">Shortest cycle</span><div class="path-chips">' + chips(cy.path).join('<span class="arrow">→</span>') + "</div></div>" +
+      (pairs.length ? '<div class="row"><span class="lbl">Two-way pairs</span><div class="pairlist">' + pairs.join("") + "</div></div>" :
+        '<div class="row"><span class="lbl">Two-way pairs</span><div class="muted">none: this group consists only of longer loops</div></div>') +
+      '<div class="row"><span class="lbl">To break it</span><div>Remove ' + cy.cuts.length + " dependenc" + (cy.cuts.length === 1 ? "y" : "ies") +
+      " (" + cutRefs + " reference" + (cutRefs === 1 ? "" : "s") + ' to change in total). <span class="muted">This is the set with the fewest references; ' +
+      "afterwards every dependency between these " + unit + " points one way. Click one to see the code that causes it.</span>" + cuts + "</div></div></div>";
+  }
+
+  const DIAGRAM_PAIR = '<svg viewBox="0 0 150 46" aria-hidden="true"><defs><marker id="exA" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--bad)"/></marker></defs>' +
+    '<circle cx="18" cy="23" r="14" fill="var(--bad-soft)" stroke="var(--bad)"/><text x="18" y="27" text-anchor="middle">A</text>' +
+    '<circle cx="132" cy="23" r="14" fill="var(--bad-soft)" stroke="var(--bad)"/><text x="132" y="27" text-anchor="middle">B</text>' +
+    '<path d="M34,17 Q75,4 116,17" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#exA)"/>' +
+    '<path d="M116,29 Q75,42 34,29" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#exA)"/></svg>';
+  const DIAGRAM_CYCLE = '<svg viewBox="0 0 150 46" aria-hidden="true">' +
+    '<circle cx="18" cy="16" r="13" fill="var(--bad-soft)" stroke="var(--bad)"/><text x="18" y="20" text-anchor="middle">A</text>' +
+    '<circle cx="75" cy="16" r="13" fill="var(--bad-soft)" stroke="var(--bad)"/><text x="75" y="20" text-anchor="middle">B</text>' +
+    '<circle cx="132" cy="16" r="13" fill="var(--bad-soft)" stroke="var(--bad)"/><text x="132" y="20" text-anchor="middle">C</text>' +
+    '<path d="M32,16 L60,16" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#exA)"/><path d="M89,16 L117,16" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#exA)"/>' +
+    '<path d="M126,28 Q75,56 25,29" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#exA)"/></svg>';
+  const DIAGRAM_GOOD = '<svg viewBox="0 0 150 46" aria-hidden="true"><defs><marker id="exG" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--good)"/></marker></defs>' +
+    '<circle cx="18" cy="23" r="14" fill="var(--good-soft)" stroke="var(--good)"/><text x="18" y="27" text-anchor="middle">A</text>' +
+    '<circle cx="75" cy="23" r="14" fill="var(--good-soft)" stroke="var(--good)"/><text x="75" y="27" text-anchor="middle">B</text>' +
+    '<circle cx="132" cy="23" r="14" fill="var(--good-soft)" stroke="var(--good)"/><text x="132" y="27" text-anchor="middle">C</text>' +
+    '<path d="M33,23 L59,23" stroke="var(--good)" stroke-width="1.6" marker-end="url(#exG)"/><path d="M90,23 L116,23" stroke="var(--good)" stroke-width="1.6" marker-end="url(#exG)"/></svg>';
+
+  function renderStructure() {
+    if (!DATA.packages) return;
+    const box = $("#structure"); box.hidden = false;
+    let h = "<h2>Package structure: two-way dependencies and cycle groups</h2>" +
+      '<div class="explain">' +
+      "<div>" + DIAGRAM_PAIR + "<h3>Two-way dependency</h3><p>Package A uses something in package B, and B uses something in A. " +
+      "Neither can be changed, tested or reused without the other, so in practice they behave like one big package.</p></div>" +
+      "<div>" + DIAGRAM_CYCLE + "<h3>Cycle group</h3><p>Packages that can all reach each other through their dependencies, directly or via other packages " +
+      "(A → B → C → A). A two-way pair is the smallest possible cycle, so every pair lies inside a group; one group can hold several pairs and longer loops.</p></div>" +
+      "<div>" + DIAGRAM_GOOD + "<h3>Reading the summary</h3><p><b>" + tw + " two-way</b> = number of mutually dependent pairs. <b>" + cy + " cycle group" + (cy === 1 ? "" : "s") +
+      "</b> = number of separate tangles those pairs and loops form. The goal is 0 and 0: a layered structure where dependencies only point one way.</p></div></div>";
+    if (!tw && !cy) {
+      h += '<div class="verdict good">✓ No two-way dependencies and no cycle groups: the packages are cleanly layered.</div>';
+    } else {
+      const involved = CTX.reduce((a, c) => a + c.g.nodes.filter(n => n.cycleGroup != null).length, 0);
+      const total = CTX.reduce((a, c) => a + c.g.nodes.length, 0);
+      h += '<div class="verdict bad">' + tw + " two-way dependenc" + (tw === 1 ? "y" : "ies") + " forming " + cy + " cycle group" + (cy === 1 ? "" : "s") +
+        " · " + involved + " of " + total + " packages are tangled</div>";
+      CTX.forEach(ctx => {
+        if (!ctx.g.cycles.length) return;
+        if (CTX.length > 1) h += '<h3 style="margin:14px 0 4px">' + esc(ctx.g.language) + "</h3>";
+        ctx.g.cycles.forEach((c, k) => h += groupHtml(ctx, c, k));
+      });
+      h += '<p class="note" style="margin:10px 0 0">More views of the same data: the <a href="#packages" data-goto="packages">Packages</a> tab has the dependency graph, the matrix and package metrics.</p>';
+    }
+    box.innerHTML = h;
+  }
+
+  // one delegated handler for evidence toggles, "show in graph" buttons and in-page links
+  document.addEventListener("click", ev => {
+    const t = ev.target.closest("[data-show-group], [data-scroll], [data-goto], .dir");
+    if (!t) return;
+    if (t.dataset.showGroup) { const [gi, k] = t.dataset.showGroup.split(":").map(Number); showGroupInGraph(gi, k); }
+    else if (t.dataset.scroll) $("#" + t.dataset.scroll).scrollIntoView({behavior: "smooth", block: "start"});
+    else if (t.dataset.goto) { ev.preventDefault(); showTab(t.dataset.goto); }
+    else t.classList.toggle("open");
+  });
+
+  function showGroupInGraph(gi, k) {
+    if (G !== CTX[gi]) selectGraph(gi);
+    showTab("packages");
+    const btn = $('#pkgView [data-v="graph"]'); btn.click();
+    if (graphState) highlightGroup(k);
+    window.scrollTo({top: $("#pv-graph").getBoundingClientRect().top + window.scrollY - 12, behavior: "smooth"});
+  }
+  function highlightGroup(k) {
+    const st = graphState, cyc = G.g.cycles[k], members = new Set(cyc.packages);
+    st.nodes.forEach(d => { d.el.classList.toggle("dim", !members.has(d.n.name)); d.el.classList.remove("sel"); });
+    st.links.forEach(l => l.el.classList.toggle("dim", !(members.has(l.e.from) && members.has(l.e.to))));
+    const cutSet = new Set(cyc.cuts.map(c => c.from + "\u0000" + c.to));
+    st.links.forEach(l => l.el.setAttribute("stroke-dasharray", cutSet.has(l.e.from + "\u0000" + l.e.to) ? "5 4" : ""));
+    $("#side").innerHTML = "<h3>Cycle group " + (k + 1) + "</h3><p class=\"muted\">" + cyc.packages.length + " " + G.unit +
+      " that can all reach each other. Dashed lines are the suggested dependencies to remove.</p><b>Remove</b><ul>" +
+      cyc.cuts.map(c => '<li data-n="' + esc(c.from) + '"><span class="mono">' + esc(G.byName[c.from].short) + " → " + esc(G.byName[c.to].short) +
+        '</span><span class="muted">' + c.references + "</span></li>").join("") + "</ul><b>Members</b><ul>" +
+      cyc.packages.map(n => '<li data-n="' + esc(n) + '"><span class="mono">' + esc(G.byName[n].short) + "</span></li>").join("") + "</ul>";
+    $$("#side li[data-n]").forEach(l => l.addEventListener("click", () => select(l.dataset.n)));
+  }
+
+  // ------------------------------------------------------------ matrix (DSM)
+  function dsmOrder() {
+    // group strongly connected packages, then order groups so providers come before their users
+    const g = G.g, groupOf = n => n.cycleGroup != null ? "c" + n.cycleGroup : "n:" + n.name;
+    const groups = {};
+    g.nodes.forEach(n => (groups[groupOf(n)] = groups[groupOf(n)] || []).push(n));
+    const deps = {}, indeg = {};
+    Object.keys(groups).forEach(k => { deps[k] = new Set(); indeg[k] = 0; });
+    g.edges.forEach(e => { const a = groupOf(G.byName[e.from]), b = groupOf(G.byName[e.to]); if (a !== b) deps[a].add(b); });
+    // Kahn on reversed edges: a group is ready when all groups it depends on are placed
+    const users = {}; Object.keys(groups).forEach(k => users[k] = []);
+    Object.entries(deps).forEach(([a, set]) => set.forEach(b => { users[b].push(a); indeg[a]++; }));
+    const ready = Object.keys(groups).filter(k => indeg[k] === 0).sort(), order = [];
+    while (ready.length) {
+      const k = ready.shift(); order.push(k);
+      users[k].forEach(u => { if (--indeg[u] === 0) { ready.push(u); ready.sort(); } });
+    }
+    return order.flatMap(k => groups[k].sort((a, b) => a.name.localeCompare(b.name)));
+  }
+  function renderMatrix() {
+    const nodes = dsmOrder(), n = nodes.length;
+    const wrap = $("#dsm");
+    if (n > 250) { wrap.innerHTML = '<div class="empty">' + n + " " + G.unit + " are too many for a readable matrix; use the graph or metrics view.</div>"; return; }
+    const idx = {}; nodes.forEach((x, i) => idx[x.name] = i);
+    let h = '<table><thead><tr><th class="rowh"></th>' + nodes.map((x, i) => '<th class="colh" title="' + esc(x.name) + '">' + (i + 1) + "</th>").join("") + "</tr></thead><tbody>";
+    nodes.forEach((r, i) => {
+      h += '<tr data-r="' + i + '"><th class="rowh" title="' + esc(r.name) + '"><span class="muted">' + (i + 1) + "</span> " +
+        esc(r.short) + (r.cycleGroup != null ? ' <span class="bad">●</span>' : "") + "</th>";
+      for (let j = 0; j < n; j++) {
+        if (i === j) { h += '<td class="c diag"></td>'; continue; }
+        const e = edgeOf(r.name, nodes[j].name);
+        h += e ? '<td class="c ' + (e.cyclic ? "cyc" : "has") + '" data-f="' + esc(e.from) + '" data-t="' + esc(e.to) + '">' + e.references + "</td>" : '<td class="c"></td>';
+      }
+      h += "</tr>";
+    });
+    wrap.innerHTML = h + "</tbody></table>";
+    const tip = $("#tip");
+    $$("td.c[data-f]", wrap).forEach(td => {
+      td.addEventListener("mouseenter", ev => { tip.style.display = "block"; tip.textContent = td.dataset.f + " → " + td.dataset.t + ": " + td.textContent + " reference(s)"; });
+      td.addEventListener("mousemove", ev => { tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY + 12) + "px"; });
+      td.addEventListener("mouseleave", () => tip.style.display = "none");
+      td.addEventListener("click", () => {
+        const e = edgeOf(td.dataset.f, td.dataset.t), back = edgeOf(td.dataset.t, td.dataset.f);
+        const info = $("#cellInfo"); info.hidden = false;
+        info.innerHTML = '<h2 class="mono" style="word-break:break-all">' + esc(e.from) + ' <span class="arrow">→</span> ' + esc(e.to) + "</h2>" +
+          '<p class="note">' + e.references + " reference(s) in " + e.files + " file(s)" + (back ? ' · <span class="bad">two-way: the reverse direction has ' + back.references + " reference(s)</span>" :
+          e.cyclic ? ' · <span class="bad">part of a cycle</span>' : "") + "</p>" + evidenceHtml(e);
+      });
+    });
+  }
+
+  // ------------------------------------------------------------ metrics
+  let mSort = "distance", mAsc = false;
+  $$("#metricsTable th").forEach(th => th.addEventListener("click", () => {
+    if (mSort === th.dataset.k) mAsc = !mAsc; else { mSort = th.dataset.k; mAsc = mSort === "name"; } renderMetrics();
+  }));
+  function renderMetrics() {
+    const rows = G.g.nodes.slice().sort((a, b) => {
+      let x = a[mSort], y = b[mSort]; if (x == null) x = -1; if (y == null) y = -1;
+      const c = typeof x === "string" ? x.localeCompare(y) : x - y; return (mAsc ? c : -c) || a.name.localeCompare(b.name);
+    });
+    $$("#metricsTable th").forEach(th => { th.classList.toggle("sorted", th.dataset.k === mSort); th.classList.toggle("asc", th.dataset.k === mSort && mAsc); });
+    $("#metricsTable thead th").textContent = G.g.language === "Java" ? "Package" : "Directory";
+    $("#metricsTable tbody").innerHTML = rows.map(n => '<tr><td class="mono path">' + esc(n.name) + '</td><td class="num">' + n.files +
+      '</td><td class="num">' + n.types + '</td><td class="num">' + n.afferent + '</td><td class="num">' + n.efferent +
+      '</td><td class="num">' + n.instability.toFixed(2) + '</td><td class="num">' + n.abstractness.toFixed(2) +
+      '</td><td class="num ' + (n.distance > 0.7 ? "warn" : "") + '">' + n.distance.toFixed(2) + "</td><td>" +
+      (n.cycleGroup != null ? '<span class="chip bad">cycle ' + (n.cycleGroup + 1) + "</span>" : "") + "</td></tr>").join("");
+    // main sequence scatter
+    const W = 360, H = 300, L = 40, B = 34, T = 10, R = 10, x = v => L + v * (W - L - R), y = v => H - B - v * (H - B - T);
+    let s = '<rect x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - B - T) + '" fill="none" stroke="var(--border)"/>' +
+      '<line x1="' + x(0) + '" y1="' + y(1) + '" x2="' + x(1) + '" y2="' + y(0) + '" stroke="var(--muted)" stroke-dasharray="4 4"/>' +
+      '<text x="' + (L + (W - L - R) / 2) + '" y="' + (H - 6) + '" text-anchor="middle" style="fill:var(--muted)">Instability (I)</text>' +
+      '<text x="12" y="' + (T + (H - B - T) / 2) + '" text-anchor="middle" transform="rotate(-90 12 ' + (T + (H - B - T) / 2) + ')" style="fill:var(--muted)">Abstractness (A)</text>' +
+      '<text x="' + (x(0) + 4) + '" y="' + (y(0) - 6) + '" style="fill:var(--muted)">zone of pain</text>' +
+      '<text x="' + (x(1) - 4) + '" y="' + (y(1) + 14) + '" text-anchor="end" style="fill:var(--muted)">zone of uselessness</text>';
+    [0, 0.5, 1].forEach(v => { s += '<text x="' + x(v) + '" y="' + (H - B + 14) + '" text-anchor="middle" style="fill:var(--muted)">' + v + "</text>" +
+      '<text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" style="fill:var(--muted)">' + v + "</text>"; });
+    G.g.nodes.forEach(n => {
+      s += '<circle cx="' + x(n.instability) + '" cy="' + y(n.abstractness) + '" r="' + (3 + Math.min(6, Math.sqrt(n.types))) +
+        '" fill="' + (n.cycleGroup != null ? "var(--bad)" : "var(--accent)") + '" fill-opacity=".55"><title>' + esc(n.name) +
+        "\nI=" + n.instability.toFixed(2) + " A=" + n.abstractness.toFixed(2) + " D=" + n.distance.toFixed(2) + "</title></circle>";
+    });
+    $("#scatter").innerHTML = s;
+  }
+
+  // ------------------------------------------------------------ force-directed graph
+  const svg = $("#graph"), NS = "http://www.w3.org/2000/svg";
+  let view = {x: 0, y: 0, k: 1}, selected = null;
+  function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+  function startGraph() {
+    if (!G || graphState) return;
+    const rect = svg.getBoundingClientRect(); if (!rect.width) return;
+    if (!G.autoFiltered) {
+      G.autoFiltered = true;
+      if (G.g.nodes.length > 150 && G.g.cycles.length) $("#onlyCycles").checked = true;
+    }
+    const only = $("#onlyCycles").checked;
+    const connected = n => n.out.length || n.inc.length || G.g.nodes.length <= 40;
+    const nodes = G.g.nodes.filter(n => (only ? n.cycleGroup != null : connected(n))).map((n, i, arr) => {
+      const a = 2 * Math.PI * i / Math.max(1, arr.length), r = 30 + 25 * Math.sqrt(arr.length);
+      return {n, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, r: 5 + Math.min(14, 2.2 * Math.sqrt(n.types || 1)), fixed: false};
+    });
+    const index = {}; nodes.forEach(d => index[d.n.name] = d);
+    const links = G.g.edges.filter(e => index[e.from] && index[e.to]).map(e => ({e, s: index[e.from], t: index[e.to]}));
+    svg.innerHTML = "";
+    const defs = el("defs", {}, svg);
+    [["arrow", "var(--edge)"], ["arrowBad", "var(--bad)"]].forEach(([id, c]) => {
+      const m = el("marker", {id, viewBox: "0 0 10 10", refX: 10, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: "userSpaceOnUse", orient: "auto-start-reverse"}, defs);
+      el("path", {d: "M0,0 L10,5 L0,10 z", fill: c}, m);
+    });
+    const root = el("g", {}, svg), gl = el("g", {}, root), gn = el("g", {}, root);
+    links.forEach(l => {
+      l.el = el("path", {class: "link", fill: "none", stroke: l.e.cyclic ? "var(--bad)" : "var(--edge)",
+        "stroke-width": Math.min(4, 1 + Math.log2(l.e.references)), "stroke-opacity": l.e.cyclic ? 0.9 : 0.55,
+        "marker-end": "url(#" + (l.e.cyclic ? "arrowBad" : "arrow") + ")"}, gl);
+      el("title", {}, l.el).textContent = l.e.from + " → " + l.e.to + " (" + l.e.references + ")";
+    });
+    nodes.forEach(d => {
+      d.el = el("g", {class: "node"}, gn);
+      el("circle", {r: d.r, fill: d.n.cycleGroup != null ? "var(--bad)" : "var(--accent)"}, d.el);
+      d.label = el("text", {x: d.r + 3, y: 4}, d.el); d.label.textContent = d.n.short;
+      el("title", {}, d.el).textContent = d.n.name;
+      d.el.addEventListener("pointerdown", ev => startNodeDrag(ev, d));
+    });
+    graphState = {nodes, links, index, root, alpha: 1, raf: 0};
+    $("#labels").dispatchEvent(new Event("change"));
+    view = {x: rect.width / 2, y: rect.height / 2, k: 1}; applyView();
+    tick();
+    if (selected && index[selected]) select(selected); else sideOverview();
+  }
+  function tick() {
+    const st = graphState; if (!st) return;
+    const {nodes, links} = st, n = nodes.length, rep = 2200, len = 110;
+    for (let step = 0; step < (n > 200 ? 1 : 3); step++) {
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const a = nodes[i], b = nodes[j]; let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy || 0.01;
+        if (d2 > 250000) continue;
+        const f = rep / d2, d = Math.sqrt(d2); dx /= d; dy /= d;
+        a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f;
+      }
+      links.forEach(l => {
+        const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y, d = Math.sqrt(dx * dx + dy * dy) || 0.01, f = (d - len) * 0.02;
+        l.s.vx += dx / d * f; l.s.vy += dy / d * f; l.t.vx -= dx / d * f; l.t.vy -= dy / d * f;
+      });
+      nodes.forEach(d => {
+        d.vx -= d.x * 0.004; d.vy -= d.y * 0.004;
+        if (!d.fixed) { d.x += Math.max(-30, Math.min(30, d.vx * st.alpha)); d.y += Math.max(-30, Math.min(30, d.vy * st.alpha)); }
+        d.vx *= 0.6; d.vy *= 0.6;
+      });
+      st.alpha *= 0.985;
+    }
+    draw();
+    st.frames = (st.frames || 0) + 1;
+    if (st.frames % 15 === 0 && !st.userMoved) fit();
+    if (st.alpha > 0.02) st.raf = requestAnimationFrame(tick); else if (!st.userMoved) fit();
+  }
+  function draw() {
+    const st = graphState;
+    st.nodes.forEach(d => d.el.setAttribute("transform", "translate(" + d.x.toFixed(1) + "," + d.y.toFixed(1) + ")"));
+    st.links.forEach(l => {
+      const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const two = !!index2(l.t, l.s), off = two ? 10 : 0; // curve both directions of a two-way pair apart
+      const sx = l.s.x + dx / d * l.s.r, sy = l.s.y + dy / d * l.s.r, tx = l.t.x - dx / d * (l.t.r + 2), ty = l.t.y - dy / d * (l.t.r + 2);
+      const mx = (sx + tx) / 2 - dy / d * off * 2, my = (sy + ty) / 2 + dx / d * off * 2;
+      l.el.setAttribute("d", "M" + sx.toFixed(1) + "," + sy.toFixed(1) + " Q" + mx.toFixed(1) + "," + my.toFixed(1) + " " + tx.toFixed(1) + "," + ty.toFixed(1));
+    });
+  }
+  function index2(a, b) { return graphState.links.find(l => l.s === a && l.t === b); }
+  function applyView() { if (graphState) graphState.root.setAttribute("transform", "translate(" + view.x + "," + view.y + ") scale(" + view.k + ")"); }
+  function fit() {
+    const st = graphState; if (!st || !st.nodes.length) return;
+    const rect = svg.getBoundingClientRect();
+    const xs = st.nodes.map(d => d.x), ys = st.nodes.map(d => d.y);
+    const minX = Math.min(...xs) - 30, maxX = Math.max(...xs) + 120, minY = Math.min(...ys) - 30, maxY = Math.max(...ys) + 30;
+    view.k = Math.min(1.4, rect.width / (maxX - minX), rect.height / (maxY - minY));
+    view.x = rect.width / 2 - view.k * (minX + maxX) / 2; view.y = rect.height / 2 - view.k * (minY + maxY) / 2; applyView();
+  }
+  // pan / zoom / drag
+  let drag = null;
+  svg.addEventListener("pointerdown", ev => { if (drag) return; drag = {pan: true, x: ev.clientX, y: ev.clientY, vx: view.x, vy: view.y, moved: false}; svg.classList.add("dragging"); svg.setPointerCapture(ev.pointerId); });
+  function startNodeDrag(ev, d) { ev.stopPropagation(); drag = {node: d, x: ev.clientX, y: ev.clientY, moved: false}; svg.setPointerCapture(ev.pointerId); }
+  svg.addEventListener("pointermove", ev => {
+    if (!drag) return;
+    if (!drag.moved && Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) < 4) return;
+    drag.moved = true; if (drag.node) drag.node.fixed = true; if (graphState) graphState.userMoved = true;
+    if (drag.pan) { view.x = drag.vx + ev.clientX - drag.x; view.y = drag.vy + ev.clientY - drag.y; applyView(); }
+    else { const r = svg.getBoundingClientRect(); drag.node.x = (ev.clientX - r.left - view.x) / view.k; drag.node.y = (ev.clientY - r.top - view.y) / view.k; draw(); }
+  });
+  svg.addEventListener("pointerup", () => {
+    if (drag && !drag.moved) { if (drag.node) select(drag.node.n.name); else clearSelection(); }
+    drag = null; svg.classList.remove("dragging");
+  });
+  svg.addEventListener("wheel", ev => {
+    ev.preventDefault(); if (graphState) graphState.userMoved = true; const r = svg.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    const k = Math.max(0.1, Math.min(5, view.k * (ev.deltaY < 0 ? 1.15 : 1 / 1.15)));
+    view.x = mx - (mx - view.x) * k / view.k; view.y = my - (my - view.y) * k / view.k; view.k = k; applyView();
+  }, {passive: false});
+  $("#fit").addEventListener("click", fit);
+  $("#relayout").addEventListener("click", () => { if (graphState) cancelAnimationFrame(graphState.raf); graphState = null; startGraph(); });
+  $("#onlyCycles").addEventListener("change", () => { if (graphState) cancelAnimationFrame(graphState.raf); graphState = null; startGraph(); });
+  $("#labels").addEventListener("change", e => { if (graphState) graphState.nodes.forEach(d => d.label.style.display = e.target.checked ? "" : "none"); });
+  $("#gq").addEventListener("input", e => {
+    const q = e.target.value.toLowerCase(); if (!graphState) return;
+    graphState.nodes.forEach(d => d.el.classList.toggle("dim", !!q && !d.n.name.toLowerCase().includes(q)));
+    graphState.links.forEach(l => l.el.classList.toggle("dim", !!q));
+  });
+  window.addEventListener("resize", () => { if (graphState) fit(); });
+
+  function select(name) {
+    selected = name; const st = graphState; const n = G.byName[name];
+    if (st) {
+      const near = new Set([name]); n.out.forEach(e => near.add(e.to)); n.inc.forEach(e => near.add(e.from));
+      st.nodes.forEach(d => { d.el.classList.toggle("dim", !near.has(d.n.name)); d.el.classList.toggle("sel", d.n.name === name); });
+      st.links.forEach(l => l.el.classList.toggle("dim", l.e.from !== name && l.e.to !== name));
+    }
+    const li = es => es.slice().sort((a, b) => b.references - a.references).map(e => {
+      const other = e.from === name ? e.to : e.from, two = !!edgeOf(other, name) && !!edgeOf(name, other);
+      return '<li data-n="' + esc(other) + '"><span class="mono">' + esc(G.byName[other].short) + (two ? ' <span class="bad" title="two-way">⇄</span>' : "") +
+        '</span><span class="muted">' + e.references + "</span></li>";
+    }).join("") || '<li class="muted">none</li>';
+    $("#side").innerHTML = '<h3 class="mono">' + esc(name) + "</h3>" + (n.cycleGroup != null ? '<span class="chip bad">in cycle group ' + (n.cycleGroup + 1) + "</span>" : "") +
+      '<div class="kv"><span>Files</span><span>' + n.files + "</span><span>Types</span><span>" + n.types + " (" + n.abstractTypes + " abstract)</span>" +
+      "<span>Instability</span><span>" + n.instability.toFixed(2) + "</span><span>Distance</span><span>" + n.distance.toFixed(2) + "</span></div>" +
+      "<b>Depends on (" + n.out.length + ")</b><ul>" + li(n.out) + "</ul><b>Used by (" + n.inc.length + ")</b><ul>" + li(n.inc) + "</ul>";
+    $$("#side li[data-n]").forEach(l => l.addEventListener("click", () => select(l.dataset.n)));
+  }
+  function clearSelection() {
+    selected = null; if (!graphState) return;
+    graphState.nodes.forEach(d => d.el.classList.remove("dim", "sel"));
+    graphState.links.forEach(l => { l.el.classList.remove("dim"); l.el.setAttribute("stroke-dasharray", ""); }); sideOverview();
+  }
+  function sideOverview() {
+    const shownN = graphState ? graphState.nodes.length : G.g.nodes.length;
+    $("#side").innerHTML = '<h3>' + G.g.nodes.length + " " + G.unit + "</h3>" + (shownN < G.g.nodes.length ? '<p class="muted">Showing ' + shownN +
+      ($("#onlyCycles").checked ? " that are part of a cycle." : " that have dependencies; " + (G.g.nodes.length - shownN) + " without any are hidden.") + "</p>" : "") + "<p class=\"muted\">Click a node to see what it depends on and what uses it. " +
+      "Drag nodes to rearrange, scroll to zoom, drag the background to pan.</p>" +
+      (G.g.twoWay.length ? "<b>Two-way pairs</b><ul>" + G.g.twoWay.map(p => '<li data-n="' + esc(p.a) + '"><span class="mono">' + esc(G.byName[p.a].short) +
+        ' <span class="bad">⇄</span> ' + esc(G.byName[p.b].short) + "</span></li>").join("") + "</ul>" : '<p class="good">No two-way dependencies.</p>');
+    $$("#side li[data-n]").forEach(l => l.addEventListener("click", () => select(l.dataset.n)));
+  }
+
+  // ------------------------------------------------------------ init packages
+  if (graphs.length) {
+    $("#pkgTab").hidden = false;
+    const pc = $("#pkgCount"); pc.textContent = tw; pc.classList.toggle("bad", tw > 0); pc.title = "two-way dependencies";
+    if (graphs.length > 1) {
+      $("#graphLangBar").hidden = false;
+      $("#graphLang").innerHTML = graphs.map((g, i) => '<button data-i="' + i + '" aria-pressed="' + (i === 0) + '">' + esc(g.language) + "</button>").join("");
+      $$("#graphLang button").forEach(b => b.addEventListener("click", () => selectGraph(+b.dataset.i)));
+    }
+    $$("#pkgView button").forEach(b => b.addEventListener("click", () => {
+      pkgView = b.dataset.v; $$("#pkgView button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      ["issues", "graph", "matrix", "metrics"].forEach(v => $("#pv-" + v).hidden = v !== pkgView);
+      if (pkgView === "graph") startGraph();
+    }));
+    selectGraph(0);
+  } else if (DATA.packages) {
+    $("#pkgTab").hidden = false; $("#pkgCount").textContent = "0";
+    $("#pkgTiles").innerHTML = '<div class="card empty">Fewer than two packages were found, so there are no package dependencies to show.</div>';
+    $("#pkgView").parentElement.hidden = true;
+  }
+
+  renderStructure();
+
+  // initial tab from URL
+  const initial = location.hash.slice(1);
+  if (["files", "packages"].includes(initial) && !(initial === "packages" && $("#pkgTab").hidden)) showTab(initial);
+})();
+</script>
+</body>
+</html>

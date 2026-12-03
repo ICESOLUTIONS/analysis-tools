@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# Launcher: builds the jar on first use, then runs it with all arguments.
+DIR="$(cd "$(dirname "$0")" && pwd)"
+[ -f "$DIR/target/codehealth.jar" ] || "$DIR/build.sh" >&2 || exit 2
+exec java -jar "$DIR/target/codehealth.jar" "$@"

@@ -1,0 +1,5 @@
+# Windows scripts need CRLF line endings, Unix scripts need LF
+*.cmd   text eol=crlf
+mvnw    text eol=lf
+*.sh    text eol=lf
+codehealth text eol=lf

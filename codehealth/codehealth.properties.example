@@ -1,0 +1,23 @@
+# Copy to codehealth.properties, adjust, and pass with: --config codehealth.properties
+# Values shown are the defaults.
+
+# Flag methods whose cyclomatic complexity is above this
+complexity=10
+# Flag methods with more lines of code than this
+method.length=70
+# Flag methods whose control flow is nested this deep (or deeper)
+nesting=4
+# Flag functions with more parameters than this
+parameters=4
+# Flag functions with this many (or more) separate chunks of nested logic ("bumpy road")
+bumps=3
+# Flag if/while conditions with this many (or more) && / || operators
+condition.operators=3
+# Flag files with more lines of code than this
+file.length=600
+# Lines longer than this count as long lines
+line.length=120
+# A duplicate is at least this many consecutive significant lines...
+duplication.lines=6
+# ...containing at least this many tokens
+duplication.tokens=30
