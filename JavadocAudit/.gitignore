@@ -1,7 +1,12 @@
-# Build output
-/javadoc-audit.jar
-/build/
-/build-test/
+# Build output, from Maven and from the scripts
+/target/
+
+# IDE project files
+/.idea/
+*.iml
+/.classpath
+/.project
+/.settings/
 
 # Reports. They are written into the folder that is checked and name classes of that code.
 *-javadoc-audit.html

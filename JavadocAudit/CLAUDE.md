@@ -1,15 +1,17 @@
 # JavadocAudit
 
-A Java tool that reads every `.java` file in a folder and writes one self-contained HTML report of javadoc that is wrong, copied, broken, empty, missing or misplaced. It is built for a large company code base with 25 years of history. `README.md` is the user documentation (options, rules, how it works, project layout): read it before changing behaviour, and keep it up to date with every change.
+A Java tool that reads every `.java` file in a folder and writes one self-contained HTML report of javadoc that is wrong, copied, broken, empty, missing or misplaced. It is built for a large company code base with 25 years of history. `README.md` is the user documentation (options, rules, how it works, project layout): read it before changing behaviour, and keep it up to date with every change. `PROMPT.md` is a prompt that builds the whole tool from scratch. Keep it in step too: a new rule, guard, option or ruling of the user goes into it.
 
 ## Build and test
 
-Plain JDK, no Maven or Gradle, no dependencies. It needs a JDK 17 or later at runtime too, because it uses javac's parser.
+No dependencies, not even for the tests. It needs a JDK 17 or later at runtime too, because it uses javac's parser.
 
-- `build.bat` / `build.sh` build `javadoc-audit.jar`.
-- `test.bat` / `test.sh` compile and run `src/test/java/javadocaudit/JavadocAuditTest.java`. They print "N checks passed, M failed".
+- **Layout.** The package is `com.icesolutions.tools.javadocaudit`. It starts directly in `src/` and `test/`, with no `main/java`. The report page (`page.html`, `page.css`, `report.js`) sits in `src/.../report/` next to the classes and is read as a resource. `pom.xml` sets these folders.
+- **Maven.** `mvn package` compiles, runs the tests and builds `target/javadoc-audit.jar`. The tests are plain Java: Surefire runs the public `testAll()` of `JavadocAuditTest`, without JUnit.
+- **Without Maven.** `build.bat` / `build.sh` build the same `target/javadoc-audit.jar`. `test.bat` / `test.sh` run `JavadocAuditTest.main`. Keep the scripts and the pom in step.
+- The tests print "N checks passed, M failed" and run from the project folder, where the sample is.
 - Everything compiles with `--release 17`: no language features or APIs newer than Java 17.
-- `java -jar javadoc-audit.jar samples/legacy-shop --no-config --open` shows the report of the made-up sample.
+- `java -jar target/javadoc-audit.jar samples/legacy-shop --no-config --open` shows the report of the made-up sample. It is written into `samples/legacy-shop` and is git-ignored.
 
 ## Conventions
 
@@ -44,14 +46,15 @@ The rules were tuned on code that is old and real, but not the company's:
 Keep them outside the repository. `Dump` (in the test sources) prints the findings one per line, for `diff` and `grep`:
 
 ```
-javac --release 17 -encoding UTF-8 -d <tmp>/classes $(find src -name '*.java')
-cp -r src/main/resources/. <tmp>/classes/
-java -cp <tmp>/classes javadocaudit.Dump <sources folder> --no-config > after.txt
+mvn -q test-compile
+java -cp target/classes:target/test-classes com.icesolutions.tools.javadocaudit.Dump <sources folder> --no-config > after.txt
 ```
+
+On Windows the class path separator is `;`.
 
 Run it on the code before and after a change, and read every finding that appears or disappears.
 
 ## Local files that stay out of git
 
 - `javadoc-audit.conf` in this folder is the user's own settings file. It is read when the tool runs from here, and it is git-ignored. Don't change it without asking.
-- Reports (`*-javadoc-audit.html`) and `javadoc-audit.jar` are git-ignored. Reports of the company code name its classes: never publish them or copy them anywhere.
+- Reports (`*-javadoc-audit.html`) and `target/` are git-ignored. Reports of the company code name its classes: never publish them or copy them anywhere.

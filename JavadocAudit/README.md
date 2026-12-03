@@ -6,10 +6,10 @@ It only parses the code; nothing is compiled. So it needs no class path, no buil
 
 ## Build and run
 
-Build the jar with `build.bat` (Windows) or `build.sh` (needs a JDK 17+ on the path), then:
+Build the jar with Maven, `mvn package`. Without Maven, use `build.bat` (Windows) or `build.sh`; they need only a JDK 17+ on the path. Either way the jar is `target/javadoc-audit.jar`:
 
 ```
-java -jar javadoc-audit.jar C:\path\to\sources --open
+java -jar target\javadoc-audit.jar C:\path\to\sources --open
 ```
 
 The report is written to `<project>-javadoc-audit.html` in the folder that is checked (the first one, if you give several), unless you pass `-o`. So each project's report sits with its code, and nothing collects in the tool's folder. The browser title and the page heading start with the project name too, so reports of several projects are easy to tell apart.
@@ -18,7 +18,7 @@ The project name comes from the path: it is the nearest folder name that isn't `
 - `C:\work\shop\src\main\java` is `shop`;
 - `C:\svn\shop\branches\release-2` is `shop-release-2`.
 
-`--name` sets it yourself. `test.bat` / `test.sh` compile and run the tests (nothing but a JDK needed). To see a report, run it on `samples/legacy-shop`, a small made-up code base with every kind of problem planted in it: `java -jar javadoc-audit.jar samples/legacy-shop --no-config --open` writes `samples/legacy-shop/legacy-shop-javadoc-audit.html`. Its `util` package is the well-documented part and gets no findings.
+`--name` sets it yourself. `mvn test`, or `test.bat` / `test.sh` without Maven, compile and run the tests. To see a report, run it on `samples/legacy-shop`, a small made-up code base with every kind of problem planted in it: `java -jar target/javadoc-audit.jar samples/legacy-shop --no-config --open` writes `samples/legacy-shop/legacy-shop-javadoc-audit.html`. Its `util` package is the well-documented part and gets no findings.
 
 | Option | Meaning |
 |---|---|
@@ -130,7 +130,10 @@ There are 34 rules in six groups. `--rules` lists them all, and the report expla
 ## Project layout
 
 ```
-src/main/java/javadocaudit/
+pom.xml                                Maven build: no dependencies, packages straight under src/ and test/
+PROMPT.md                              a prompt that builds this tool from scratch
+CLAUDE.md                              notes for Claude Code: conventions, false alarms, the user's rulings
+src/com/icesolutions/tools/javadocaudit/
   Main, Settings                       command line, finding the files
   SourceText, CommentLexer, Comment    reading a file, finding every comment
   Extractor, DocExtractor              javac's parser: declarations and doc comments
@@ -143,9 +146,9 @@ src/main/java/javadocaudit/
   Rule, Finding, Findings              the rules and what they find
   Auditor                              runs everything, counts coverage
   Report, Json, ConsoleReport          the page data and the console summary
-src/main/resources/javadocaudit/report/
-  page.html, page.css, report.js
-src/test/java/javadocaudit/
+src/com/icesolutions/tools/javadocaudit/report/
+  page.html, page.css, report.js       the report page, read as resources next to the classes
+test/com/icesolutions/tools/javadocaudit/
   JavadocAuditTest                     lexer, words, options, encodings, false-alarm guards, the sample end to end
   Dump                                 the findings one per line, to compare two versions of the rules with diff
 samples/legacy-shop/                   made-up legacy code with planted problems (util/ is clean)

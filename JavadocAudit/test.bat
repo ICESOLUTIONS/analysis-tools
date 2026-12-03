@@ -1,13 +1,15 @@
 @echo off
-rem Compiles and runs the tests (needs a JDK 17+ on PATH)
+rem Compiles and runs the tests without Maven (needs a JDK 17+ on PATH). With Maven: mvn test
 setlocal
 cd /d "%~dp0"
-if exist build-test rmdir /s /q build-test
-mkdir build-test\classes
-dir /s /b src\main\java\*.java src\test\java\*.java > build-test\sources.txt
-javac --release 17 -encoding UTF-8 -d build-test\classes @build-test\sources.txt || exit /b 1
-xcopy /e /i /q src\main\resources build-test\classes > nul
-java -cp build-test\classes javadocaudit.JavadocAuditTest
+set out=target\test-run
+if exist %out% rmdir /s /q %out%
+mkdir %out%\classes
+dir /s /b src\*.java test\*.java > %out%\sources.txt
+javac --release 17 -encoding UTF-8 -d %out%\classes @%out%\sources.txt || exit /b 1
+xcopy /e /i /q /y src %out%\classes > nul
+del /s /q %out%\classes\*.java > nul
+java -cp %out%\classes com.icesolutions.tools.javadocaudit.JavadocAuditTest
 set status=%errorlevel%
-rmdir /s /q build-test
+rmdir /s /q %out%
 exit /b %status%
