@@ -1,0 +1,11 @@
+# Build output
+/javadoc-audit.jar
+/build/
+/build-test/
+
+# Reports. They are written into the folder that is checked and name classes of that code.
+*-javadoc-audit.html
+/*.html
+
+# Personal settings, read when the tool runs from this folder
+/javadoc-audit.conf

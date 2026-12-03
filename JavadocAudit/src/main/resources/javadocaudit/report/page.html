@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+/*{{CSS}}*/
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>{{PROJECT}} <span class="h1-what">Javadoc audit</span></h1>
+    <div class="sub" id="sub"></div>
+    <div class="notes" id="notes"></div>
+  </div>
+</header>
+<main>
+  <section class="tiles" id="tiles"></section>
+
+  <section class="card" id="projectCard">
+    <div class="card-head"><h2>Project</h2><span class="muted small" id="projectNote"></span></div>
+    <div class="stats" id="projectStats"></div>
+  </section>
+
+  <div class="two">
+    <section class="card">
+      <div class="card-head"><h2>Rules</h2><label class="small"><input type="checkbox" id="showEmpty"> show rules without findings</label></div>
+      <div id="rules"></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Packages</h2><input type="search" id="pkgFilter" placeholder="Filter packages" class="small-input"></div>
+      <div class="scroll" id="packages"></div>
+    </section>
+  </div>
+
+  <section class="card" id="clusterCard">
+    <div class="card-head"><h2>Copied descriptions</h2><span class="muted small" id="clusterNote"></span></div>
+    <div id="clusters"></div>
+  </section>
+
+  <section class="card" id="findingsCard">
+    <div class="card-head"><h2>Findings</h2><span class="muted small" id="count"></span></div>
+    <div class="filters">
+      <span class="chips" id="sevChips"></span>
+      <select id="catSel"></select>
+      <select id="ruleSel"></select>
+      <input type="search" id="q" placeholder="Search path, member, message">
+      <span id="active"></span>
+    </div>
+    <table class="findings">
+      <thead><tr>
+        <th data-sort="sev" class="c-sev">Sev</th>
+        <th data-sort="rule">Rule</th>
+        <th data-sort="path">Where</th>
+        <th data-sort="member">Member</th>
+        <th>Finding</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="more"><button id="more" type="button">Show more</button></div>
+  </section>
+</main>
+<footer class="muted small">Made by JavadocAudit. Click a finding to see the comment; click its location to open the file.</footer>
+<script id="data" type="application/json">{{DATA}}</script>
+<script>
+/*{{JS}}*/
+</script>
+</body>
+</html>
